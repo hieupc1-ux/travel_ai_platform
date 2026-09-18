@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+__pycache__
+*.py[cod]
+data
+.venv
+node_modules
+.next
+.git
+*.log
+.DS_Store
+Thumbs.db

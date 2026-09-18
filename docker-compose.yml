@@ -1,0 +1,75 @@
+services:
+  db:
+    image: postgres:15
+    container_name: my-travel-db
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres       # Hoặc user bạn đang dùng trong file .env
+      POSTGRES_PASSWORD: postgres123        # Nhập đúng password giống trong file .env của backend
+      POSTGRES_DB: travel_db        # Nhập đúng tên DB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d travel_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10                   # Cho nó thử lại 10 lần thay vì chết yểu
+
+  ai-service:
+    build:
+      context: ./ai-service
+    container_name: my-travel-ai-service
+    restart: unless-stopped
+    env_file:
+      - ./ai-service/.env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres123@db:5432/travel_db
+      CHROMA_PATH: /app/data/chroma
+      CHROMA_COLLECTION: places
+      RAG_TOP_K: 15
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend-api:
+    build:
+      context: ./backend-api
+    container_name: my-travel-backend-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres123@db:5432/travel_db?schema=public
+      PORT: 5000
+      JWT_SECRET: ${JWT_SECRET:-change_this_to_a_strong_secret}
+      BCRYPT_SALT_ROUNDS: 10
+      AI_SERVICE_URL: http://ai-service:8000
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5000}
+        NEXT_PUBLIC_AI_API_URL: ${NEXT_PUBLIC_AI_API_URL:-http://localhost:8000}
+    container_name: my-travel-frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5000}
+      NEXT_PUBLIC_AI_API_URL: ${NEXT_PUBLIC_AI_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend-api:
+        condition: service_started
+
+volumes:
+  postgres_data:
+    driver: local

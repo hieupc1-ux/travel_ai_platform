@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum PlaceCategory {
+  ATTRACTION
+  RESTAURANT
+  CAFE
+}
+
+enum TimeSlot {
+  MORNING
+  LUNCH
+  AFTERNOON
+  EVENING
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String?  @map("full_name")
+  avatarUrl    String?  @map("avatar_url")
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  trips        Trip[]
+}
+
+model Place {
+  id          String          @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  category    PlaceCategory
+  priceRange  Int?            @map("price_range")
+  lat         Float
+  lng         Float
+  address     String?
+  city        String?
+  tags        String[]        @default([])
+
+  activities  TripActivity[]
+}
+
+model Trip {
+  id          String     @id @default(uuid()) @db.Uuid
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String     @db.Uuid
+  title       String
+  destination String
+  startDate   DateTime   @map("start_date")
+  endDate     DateTime   @map("end_date")
+  totalBudget Decimal?   @map("total_budget") @db.Decimal(12,2)
+  styleTag    String?    @map("style_tag")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  days        TripDay[]
+}
+
+model TripDay {
+  id           String         @id @default(uuid()) @db.Uuid
+  trip         Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  tripId       String         @db.Uuid
+  dayNumber    Int            @map("day_number")
+  dayTitle     String?        @map("day_title")
+  totalDayCost Decimal?       @map("total_day_cost") @db.Decimal(12,2)
+
+  activities   TripActivity[]
+}
+
+model TripActivity {
+  id            String    @id @default(uuid()) @db.Uuid
+  tripDay       TripDay   @relation(fields: [tripDayId], references: [id], onDelete: Cascade)
+  tripDayId     String    @db.Uuid
+  place         Place?    @relation(fields: [placeId], references: [id], onDelete: SetNull)
+  placeId       String?   @db.Uuid
+  timeSlot      TimeSlot  @map("time_slot")
+  orderIndex    Int       @map("order_index")
+  estimatedCost Decimal?  @map("estimated_cost") @db.Decimal(12,2)
+  note          String?
+}
