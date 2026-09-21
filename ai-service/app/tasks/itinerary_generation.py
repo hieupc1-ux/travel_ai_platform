@@ -29,4 +29,5 @@ def create_itinerary_generation_task(agent: Agent, selection_task: Task) -> Task
         agent=agent,
         context=[selection_task],
         output_pydantic=ScheduleResponse,
+        max_retries=0,
     )

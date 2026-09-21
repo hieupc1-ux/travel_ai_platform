@@ -3,7 +3,6 @@ uvicorn
 pydantic
 pydantic-settings
 crewai
-langchain-google-genai
 python-dotenv
 chromadb
 psycopg[binary]

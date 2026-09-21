@@ -1,10 +1,15 @@
 from crewai import Agent, LLM
 
+from app.core.config import settings
+
 
 def create_budget_agent() -> Agent:
-    gemini_llm = LLM(
-        model="gemini/gemini-3.6-flash",
+    openrouter_llm = LLM(
+        model=f"openrouter/{settings.openrouter_model}",
         temperature=0.7,
+        api_key=settings.openrouter_api_key,
+        api_base=settings.openrouter_api_base,
+        # additional_params={"num_retries": 0},
     )
     return Agent(
         role="Budget Supervisor",
@@ -20,10 +25,11 @@ def create_budget_agent() -> Agent:
         backstory=(
             "You are a careful travel finance supervisor. You calculate every activity "
             "using the supplied priceRange values, protect the traveler's budget, and "
-            "preserve a balanced itinerary instead of making arbitrary changes. Keep "
-            "at least MORNING, LUNCH, and EVENING activities for every day."
+            "preserve a balanced itinerary instead of making arbitrary changes. For "
+            "every day, return exactly one MORNING, one LUNCH, and one EVENING "
+            "activity. Never invent a place_id and never exceed the total budget."
         ),
-        llm=gemini_llm,
+        llm=openrouter_llm,
         verbose=True,
         allow_delegation=False,
     )

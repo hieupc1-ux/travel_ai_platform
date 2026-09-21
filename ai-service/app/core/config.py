@@ -11,8 +11,15 @@ class Settings(BaseSettings):
     chroma_collection: str = "places"
     embedding_model: str = "models/text-embedding-004"
     rag_top_k: int = 15
+    openrouter_api_key: str = ""
+    openrouter_model: str = "deepseek/deepseek-flash-latest"
+    openrouter_api_base: str = "https://openrouter.ai/api/v1"
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="",
+        extra="ignore",
+    )
 
 
 settings = Settings()

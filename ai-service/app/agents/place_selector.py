@@ -1,10 +1,15 @@
 from crewai import Agent, LLM
 
+from app.core.config import settings
+
 
 def create_place_selector_agent() -> Agent:
-    gemini_llm = LLM(
-        model="gemini/gemini-3.6-flash",
+    openrouter_llm = LLM(
+        model=f"openrouter/{settings.openrouter_model}",
         temperature=0.7,
+        api_key=settings.openrouter_api_key,
+        api_base=settings.openrouter_api_base,
+        # additional_params={"num_retries": 0},
     )
     return Agent(
         role="Local Travel Expert",
@@ -18,7 +23,7 @@ def create_place_selector_agent() -> Agent:
             "and places that match each traveler's preferences. You make practical "
             "selections based only on the places supplied by the user."
         ),
-        llm=gemini_llm,
+        llm=openrouter_llm,
         verbose=True,
         allow_delegation=False,
     )

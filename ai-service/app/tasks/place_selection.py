@@ -19,4 +19,5 @@ def create_place_selection_task(agent: Agent) -> Task:
             "ordered by suitability."
         ),
         agent=agent,
+        max_retries=0,
     )

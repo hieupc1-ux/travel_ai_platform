@@ -16,7 +16,10 @@ def create_budget_review_task(agent: Agent, itinerary_task: Task) -> Task:
             "restaurants, paid attractions, or upgraded experiences from the supplied "
             "places and make the total as close as possible to the budget without "
             "exceeding it. Do not make the schedule unnecessarily cheap. Keep at "
-            "least one MORNING, one LUNCH, and one EVENING activity in every day. "
+            "exactly one MORNING, one LUNCH, and one EVENING activity in every day. "
+            "Do not create multiple activities with the same required timeSlot on "
+            "the same day. The final estimated total MUST NOT exceed the user's "
+            "total budget. "
             "Never invent a place_id. Preserve valid dayNumber and timeSlot values. "
             "Return only JSON matching ScheduleResponse, without markdown."
         ),
@@ -27,4 +30,5 @@ def create_budget_review_task(agent: Agent, itinerary_task: Task) -> Task:
         agent=agent,
         context=[itinerary_task],
         output_pydantic=ScheduleResponse,
+        max_retries=0,
     )

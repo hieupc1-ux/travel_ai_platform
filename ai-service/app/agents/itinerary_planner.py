@@ -1,10 +1,15 @@
 from crewai import Agent, LLM
 
+from app.core.config import settings
+
 
 def create_itinerary_planner_agent() -> Agent:
-    gemini_llm = LLM(
-        model="gemini/gemini-3.6-flash",
+    openrouter_llm = LLM(
+        model=f"openrouter/{settings.openrouter_model}",
         temperature=0.7,
+        api_key=settings.openrouter_api_key,
+        api_base=settings.openrouter_api_base,
+        # additional_params={"num_retries": 0},
     )
     return Agent(
         role="Master Itinerary Planner",
@@ -22,7 +27,7 @@ def create_itinerary_planner_agent() -> Agent:
             "day should be practical and enjoyable. You must fill every day with at "
             "least morning, lunch, and evening activities, even on long trips."
         ),
-        llm=gemini_llm,
+        llm=openrouter_llm,
         verbose=True,
         allow_delegation=False,
     )
