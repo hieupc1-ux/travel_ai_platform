@@ -8,7 +8,4 @@ Frontend (Next.js App Router + Tailwind) - quick start
 
 3. Tailwind is already configured to scan src/ files.
 
-Ensure backend API is running at http://localhost:5000 for auth calls.
-
-
-docker-compose up -d --build
+uvicorn main:app --reload
