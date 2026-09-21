@@ -58,6 +58,7 @@ export default function TripsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadTrips = async () => {
     try {
@@ -125,6 +126,24 @@ export default function TripsPage() {
       setError(err.message || 'Tạo chuyến đi thất bại');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteTrip = async (tripId: string, tripTitle: string) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc chắn muốn xóa lịch trình "${tripTitle}" không?\nHành động này không thể hoàn tác.`
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(tripId);
+      await authFetch(`/api/v1/trips/${tripId}`, { method: 'DELETE' });
+      setTrips((prev) => prev.filter((t) => t.id !== tripId));
+      setToast('Xóa chuyến đi thành công');
+    } catch (err: any) {
+      setError(err.message || 'Xóa chuyến đi thất bại');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -203,13 +222,31 @@ export default function TripsPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 border-t border-slate-200 pt-4">
+                <div className="mt-5 border-t border-slate-200 pt-4 flex items-center gap-2">
   <Link
     href={`/dashboard/trips/${trip.id}`}
-    className="block w-full text-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+    className="flex-1 text-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
   >
     Xem chi tiết
   </Link>
+  <button
+    type="button"
+    disabled={deletingId === trip.id}
+    onClick={() => handleDeleteTrip(trip.id, trip.title)}
+    title="Xóa chuyến đi"
+    className="flex items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100 hover:border-red-300 disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    {deletingId === trip.id ? (
+      <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+      </svg>
+    ) : (
+      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+      </svg>
+    )}
+  </button>
 </div>
               </div>
             );
