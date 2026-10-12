@@ -68,25 +68,38 @@ def _validate_structure(
             f"Planner returned {len(schedule.days)} days; expected {expected_days}."
         )
 
+    seen_day_numbers: set[int] = set()
     for expected_day_number, day in enumerate(schedule.days, start=1):
         if day.dayNumber != expected_day_number:
             raise ItineraryValidationError(
                 f"Invalid dayNumber {day.dayNumber}; expected {expected_day_number}."
             )
+        if day.dayNumber in seen_day_numbers:
+            raise ItineraryValidationError(
+                f"Duplicate dayNumber {day.dayNumber}."
+            )
+        seen_day_numbers.add(day.dayNumber)
 
-        slot_counts = {
-            slot: sum(activity.timeSlot == slot for activity in day.activities)
-            for slot in REQUIRED_TIME_SLOTS
-        }
+        slot_counts: dict[str, int] = {}
+        for activity in day.activities:
+            slot_counts[activity.timeSlot] = slot_counts.get(activity.timeSlot, 0) + 1
+
         invalid_required_slots = [
-            f"{slot}={count}"
-            for slot, count in slot_counts.items()
-            if count != 1
+            f"{slot}={slot_counts.get(slot, 0)}"
+            for slot in REQUIRED_TIME_SLOTS
+            if slot_counts.get(slot, 0) != 1
         ]
         if invalid_required_slots:
             raise ItineraryValidationError(
                 f"Day {day.dayNumber} must contain exactly one MORNING, LUNCH, "
                 f"and EVENING activity ({', '.join(invalid_required_slots)})."
+            )
+
+        afternoon_count = slot_counts.get("AFTERNOON", 0)
+        if afternoon_count > 1:
+            raise ItineraryValidationError(
+                f"Day {day.dayNumber} has {afternoon_count} AFTERNOON activities; "
+                f"expected at most 1."
             )
 
         for activity in day.activities:

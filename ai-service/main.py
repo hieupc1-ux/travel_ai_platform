@@ -21,10 +21,56 @@ from app.services.budget_validator import (
 logger = logging.getLogger(__name__)
 MAX_CREW_RETRIES = 3
 RETRY_BASE_DELAY_SECONDS = 2
-LLM_QUOTA_MESSAGE = (
-    "AI service is temporarily unavailable because the OpenRouter API quota has been "
-    "exceeded. Please try again later."
-)
+
+
+def _get_provider_label() -> str:
+    """Trả về tên provider đang hoạt động để dùng trong log và error message."""
+    return settings.llm_provider.lower().strip()
+
+
+def _make_quota_message() -> str:
+    """Tạo thông báo quota exceeded phù hợp với provider đang dùng."""
+    provider = _get_provider_label()
+    if provider == "gemini":
+        return (
+            "AI service is temporarily unavailable because the Gemini API quota has been "
+            "exceeded. Please try again later."
+        )
+    if provider == "openrouter":
+        return (
+            "AI service is temporarily unavailable because the OpenRouter API quota has been "
+            "exceeded. Please try again later."
+        )
+    return "AI provider quota or rate limit exceeded. Please try again later."
+
+
+def validate_llm_config() -> None:
+    """
+    Kiểm tra API key tương ứng với LLM_PROVIDER đang được cấu hình.
+    Raise HTTPException 500 nếu key bị thiếu.
+    """
+    provider = _get_provider_label()
+    if provider == "gemini":
+        if not settings.google_api_key:
+            raise HTTPException(
+                status_code=500,
+                detail="LLM_PROVIDER=gemini but GOOGLE_API_KEY is not set in ai-service/.env",
+            )
+    elif provider == "openrouter":
+        if not settings.openrouter_api_key:
+            raise HTTPException(
+                status_code=500,
+                detail="LLM_PROVIDER=openrouter but OPENROUTER_API_KEY is not set in ai-service/.env",
+            )
+    else:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                f"Unsupported LLM provider: {provider}\n"
+                "Supported providers: gemini, openrouter"
+            ),
+        )
+
 
 app = FastAPI(
     title="Travel AI Planner",
@@ -49,11 +95,7 @@ def health_check() -> dict:
 @app.post("/api/ai/generate", response_model=ScheduleResponse)
 def generate_schedule(request: ScheduleRequest) -> ScheduleResponse:
     """Retrieve grounded places from ChromaDB, then run the CrewAI workflow."""
-    if not settings.openrouter_api_key:
-        raise HTTPException(
-            status_code=500,
-            detail="OPENROUTER_API_KEY is missing from ai-service/.env",
-        )
+    validate_llm_config()
 
     try:
         available_places = search_places(
@@ -82,10 +124,12 @@ def generate_schedule(request: ScheduleRequest) -> ScheduleResponse:
         "style": request.style,
         "available_places": [place.model_dump() for place in available_places],
     }
+
+    provider = _get_provider_label()
     result = None
     for attempt in range(1, MAX_CREW_RETRIES + 1):
         try:
-            logger.info("[AI] OpenRouter request started")
+            logger.info("[AI] Crew kickoff started (provider: %s)", provider)
             logger.info("[AI] Crew attempt %d/%d", attempt, MAX_CREW_RETRIES)
             result = crew.kickoff(inputs=inputs)
             break
@@ -94,16 +138,23 @@ def generate_schedule(request: ScheduleRequest) -> ScheduleResponse:
                 retry_delay = _extract_retry_delay(exc)
                 if retry_delay is not None:
                     logger.error(
-                        "[AI] OpenRouter 429 - quota exceeded, stopping retry "
+                        "[AI] LLM 429 — quota exceeded (%s), stopping retry "
                         "(provider retryDelay=%ss)",
+                        provider,
                         retry_delay,
                     )
                 else:
-                    logger.error("[AI] OpenRouter 429 - quota exceeded, stopping retry")
-                raise HTTPException(status_code=429, detail=LLM_QUOTA_MESSAGE) from exc
+                    logger.error(
+                        "[AI] LLM 429 — quota exceeded (%s), stopping retry", provider
+                    )
+                raise HTTPException(
+                    status_code=429, detail=_make_quota_message()
+                ) from exc
 
             if not _is_llm_temporarily_unavailable(exc):
-                logger.error("[AI] Crew execution failed without retry: %s", type(exc).__name__)
+                logger.error(
+                    "[AI] Crew execution failed without retry: %s", type(exc).__name__
+                )
                 raise HTTPException(
                     status_code=503,
                     detail="AI service temporarily unavailable. Please try again later.",
@@ -115,8 +166,9 @@ def generate_schedule(request: ScheduleRequest) -> ScheduleResponse:
                     status_code=503,
                     detail="AI service temporarily unavailable. Please try again later.",
                 ) from exc
+
             delay = RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
-            logger.warning("[AI] OpenRouter 503 - retrying")
+            logger.warning("[AI] LLM 503 — retrying (%s)", provider)
             logger.warning(
                 "[AI] Retry %d/%d in %ds after %s",
                 attempt,
@@ -160,6 +212,8 @@ def _is_llm_quota_exceeded(exc: Exception) -> bool:
         "429" in message
         or "resource_exhausted" in message
         or "quota exceeded" in message
+        or "rate-limited" in message
+        or "rate_limited" in message
     )
 
 

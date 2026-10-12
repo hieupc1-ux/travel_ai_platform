@@ -8,4 +8,4 @@ Frontend (Next.js App Router + Tailwind) - quick start
 
 3. Tailwind is already configured to scan src/ files.
 
-uvicorn main:app --reload
+uvicorn main:app --reload --port 8000

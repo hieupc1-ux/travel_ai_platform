@@ -1,16 +1,10 @@
-from crewai import Agent, LLM
+from crewai import Agent
 
-from app.core.config import settings
+from app.core.llm import create_llm
 
 
 def create_place_selector_agent() -> Agent:
-    openrouter_llm = LLM(
-        model=f"openrouter/{settings.openrouter_model}",
-        temperature=0.7,
-        api_key=settings.openrouter_api_key,
-        api_base=settings.openrouter_api_base,
-        # additional_params={"num_retries": 0},
-    )
+    llm = create_llm()
     return Agent(
         role="Local Travel Expert",
         goal=(
@@ -23,7 +17,7 @@ def create_place_selector_agent() -> Agent:
             "and places that match each traveler's preferences. You make practical "
             "selections based only on the places supplied by the user."
         ),
-        llm=openrouter_llm,
+        llm=llm,
         verbose=True,
         allow_delegation=False,
     )
