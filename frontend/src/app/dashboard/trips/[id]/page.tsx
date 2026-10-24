@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { authFetch } from '@/lib/api';
+import { useRequireAuth } from '@/lib/useAuth';
 
 const MapComponent = dynamic(() => import('@/components/MapComponent'), {
   ssr: false,
@@ -115,6 +116,8 @@ export default function TripDetailPage() {
   const params = useParams<{ id: string }>();
   const tripId = params.id;
 
+  const { user, loading: authLoading } = useRequireAuth();
+
   const [trip, setTrip] = useState<Trip | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -195,6 +198,16 @@ export default function TripDetailPage() {
       setAiGenerating(false);
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+      </div>
+    );
+  }
+
+  if (!user) return null;
 
   if (loading) {
     return (

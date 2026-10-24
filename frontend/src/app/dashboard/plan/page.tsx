@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFetch } from '@/lib/api';
+import { useRequireAuth } from '@/lib/useAuth';
 import ItineraryTimeline from '@/components/ItineraryTimeline';
 
 type TripResult = {
@@ -31,14 +32,26 @@ const destinations = ['Vũng Tàu', 'Đà Lạt', 'Phan Thiết'];
 
 export default function PlanPage() {
   const router = useRouter();
+  const { user, loading } = useRequireAuth();
+
   const [form, setForm] = useState({ destination: destinations[0], days: '2', budget: '3000000', style: 'Cân bằng' });
   const [result, setResult] = useState<TripResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+      </div>
+    );
+  }
+
+  if (!user) return null;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setLoading(true);
+    setGenerating(true);
     setError(null);
     try {
       const trip = await authFetch<TripResult>('/api/v1/trips/generate', {
@@ -54,7 +67,7 @@ export default function PlanPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tạo lịch trình');
     } finally {
-      setLoading(false);
+      setGenerating(false);
     }
   };
 
@@ -84,8 +97,8 @@ export default function PlanPage() {
           </label>
         </div>
         {error && <p className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-        <button disabled={loading} className="mt-6 w-full rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60">
-          {loading ? 'AI đang tính toán ngân sách và chọn địa điểm...' : 'Tạo lịch trình'}
+        <button disabled={generating} className="mt-6 w-full rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60">
+          {generating ? 'AI đang tính toán ngân sách và chọn địa điểm...' : 'Tạo lịch trình'}
         </button>
       </form>
 

@@ -1,8 +1,9 @@
-'use client'
+﻿'use client'
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authFetch } from '../../../lib/api';
+import { useRequireAuth } from '../../../lib/useAuth';
 
 interface Trip {
   id: string;
@@ -60,16 +61,12 @@ export default function TripsPage() {
   const [formData, setFormData] = useState(emptyForm);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const { user, loading: authLoading } = useRequireAuth();
+
   const loadTrips = async () => {
     try {
       setLoading(true);
       setError(null);
-
-      const token = localStorage.getItem('access_token');
-      if (!token) {
-        window.location.href = '/login';
-        return;
-      }
 
       const data = await authFetch<Trip[]>('/api/v1/trips');
       setTrips(data || []);
@@ -146,6 +143,17 @@ export default function TripsPage() {
       setDeletingId(null);
     }
   };
+
+  // Auth guard: show spinner while checking auth, redirect handled by useRequireAuth
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+      </div>
+    );
+  }
+
+  if (!user) return null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">

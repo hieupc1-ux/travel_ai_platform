@@ -35,3 +35,21 @@ export function useAuth() {
 
   return { user, loading, logout }
 }
+
+/**
+ * Hook dùng cho các trang yêu cầu đăng nhập.
+ * Tự động redirect về redirectTo nếu chưa xác thực.
+ * Dùng router.replace để không tạo history entry thừa.
+ */
+export function useRequireAuth(redirectTo = '/login') {
+  const { user, loading, logout } = useAuth()
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace(redirectTo)
+    }
+  }, [user, loading, redirectTo, router])
+
+  return { user, loading, logout }
+}

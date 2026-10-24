@@ -2,18 +2,26 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useAuth } from '@/lib/useAuth'
 
 export default function LoginPage() {
   const router = useRouter()
+  const { user, loading } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Redirect already-logged-in users
+  if (!loading && user) {
+    router.replace('/dashboard')
+    return null
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    setLoading(true)
+    setSubmitting(true)
     try {
       const res = await fetch('http://localhost:5000/api/v1/auth/login', {
         method: 'POST',
@@ -23,8 +31,8 @@ export default function LoginPage() {
 
       const data = await res.json()
       if (!res.ok) {
-        setError(data?.error?.message || data?.message || 'Login failed')
-        setLoading(false)
+        setError(data?.error?.message || data?.message || 'Đăng nhập thất bại')
+        setSubmitting(false)
         return
       }
 
@@ -33,20 +41,27 @@ export default function LoginPage() {
         localStorage.setItem('access_token', token)
       }
 
-      // optionally store user
       if (data.user) localStorage.setItem('user', JSON.stringify(data.user))
 
       router.push('/dashboard')
     } catch (err: any) {
-      setError(err.message || 'Network error')
+      setError(err.message || 'Lỗi kết nối mạng')
     } finally {
-      setLoading(false)
+      setSubmitting(false)
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+      </div>
+    )
   }
 
   return (
     <div className="max-w-md mx-auto bg-white p-8 rounded-lg shadow">
-      <h1 className="text-2xl font-semibold mb-4">Sign in to your account</h1>
+      <h1 className="text-2xl font-semibold mb-4">Đăng nhập</h1>
 
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-800 rounded">{error}</div>
@@ -65,7 +80,7 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1">Password</label>
+          <label className="block text-sm font-medium mb-1">Mật khẩu</label>
           <input
             type="password"
             value={password}
@@ -79,14 +94,15 @@ export default function LoginPage() {
           <button
             type="submit"
             className="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700 disabled:opacity-50"
-            disabled={loading}
+            disabled={submitting}
           >
-            {loading ? 'Signing in...' : 'Sign in'}
+            {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
           </button>
         </div>
 
         <div className="text-sm text-center">
-          Don't have an account? <a href="/register" className="text-indigo-600">Register</a>
+          Chưa có tài khoản?{' '}
+          <a href="/register" className="text-indigo-600">Đăng ký</a>
         </div>
       </form>
     </div>
