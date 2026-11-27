@@ -26,6 +26,9 @@ __pycache__/
 *.sqlite3
 data/
 
+# User-uploaded files
+backend-api/uploads/
+
 # Logs and OS files
 *.log
 .DS_Store

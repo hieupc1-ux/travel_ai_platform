@@ -8,8 +8,11 @@ const JWT_EXPIRES = '7d';
 const SALT_ROUNDS = parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
 
 class AuthService {
-  async register(email: string, password: string, fullName?: string): Promise<Omit<User, 'passwordHash'>> {
-    const existing = await prisma.user.findUnique({ where: { email } });
+  async register(email: string, password: string, fullName: string): Promise<Omit<User, 'passwordHash'>> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const trimmedName = fullName.trim();
+
+    const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
       const err: any = new Error('Email already registered');
       err.status = 409;
@@ -18,22 +21,35 @@ class AuthService {
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    const user = await prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        fullName,
-      },
-    });
+    try {
+      const user = await prisma.user.create({
+        data: {
+          email: normalizedEmail,
+          passwordHash,
+          fullName: trimmedName,
+        },
+      });
 
-    // remove passwordHash before returning
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash: _ph, ...safeUser } = user as any;
-    return safeUser;
+      // remove passwordHash before returning
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { passwordHash: _ph, ...safeUser } = user as any;
+      return safeUser;
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        const conflictErr: any = new Error('Email already registered');
+        conflictErr.status = 409;
+        throw conflictErr;
+      }
+      throw err;
+    }
   }
 
   async login(email: string, password: string): Promise<{ accessToken: string; user: Omit<User, 'passwordHash'> }> {
-    const user = await prisma.user.findUnique({ where: { email } });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user =
+      (await prisma.user.findUnique({ where: { email: normalizedEmail } })) ??
+      (await prisma.user.findUnique({ where: { email: email.trim() } }));
+
     if (!user) {
       const err: any = new Error('Invalid credentials');
       err.status = 401;

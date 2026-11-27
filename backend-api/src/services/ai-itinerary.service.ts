@@ -5,6 +5,14 @@ type GenerateInput = {
   days: number;
   budget: number;
   style: string;
+  /** Optional user preferences — used as AI context hints, not overriding user input */
+  userPreferences?: {
+    travelStyle?: string | null;
+    preferredBudget?: string | null;
+    interests?: string[];
+    preferredRegions?: string[];
+    preferredTripDuration?: number | null;
+  };
 };
 
 type AiActivity = {
@@ -30,16 +38,52 @@ function getError(status: number, message: string) {
   return error;
 }
 
+/**
+ * Build a style hint string that merges the user's form input with their
+ * saved preferences. The form input (style param) always takes priority.
+ * Preferences are appended as supplementary context for the AI agents.
+ */
+function buildStyleWithPreferences(input: GenerateInput): string {
+  const parts: string[] = [input.style];
+  const pref = input.userPreferences;
+
+  if (!pref) return input.style;
+
+  if (pref.travelStyle) parts.push(`travel style: ${pref.travelStyle}`);
+  if (pref.preferredBudget) parts.push(`budget preference: ${pref.preferredBudget}`);
+  if (pref.interests && pref.interests.length > 0) {
+    parts.push(`interests: ${pref.interests.join(', ')}`);
+  }
+  if (pref.preferredRegions && pref.preferredRegions.length > 0) {
+    parts.push(`preferred regions: ${pref.preferredRegions.join(', ')}`);
+  }
+
+  return parts.filter(Boolean).join('; ');
+}
+
 class AiItineraryService {
   async generate(input: GenerateInput): Promise<AiSchedule> {
     const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://127.0.0.1:8000';
     let response: Response;
 
+    // Merge user preferences into the style hint (preferences are supplementary)
+    const enrichedStyle = buildStyleWithPreferences(input);
+
+    // Determine effective budget hint:
+    // - If user entered a specific budget in the form, use it.
+    // - preferredBudget from profile is only informational; the actual number wins.
+    const payload = {
+      destination: input.destination,
+      days: input.days,
+      budget: input.budget,
+      style: enrichedStyle,
+    };
+
     try {
       response = await fetch(`${aiServiceUrl}/api/ai/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
+        body: JSON.stringify(payload),
       });
     } catch (error) {
       throw getError(
@@ -48,23 +92,23 @@ class AiItineraryService {
       );
     }
 
-    const payload = await response.json().catch(() => null) as
+    const responsePayload = await response.json().catch(() => null) as
       | Partial<AiSchedule> & { detail?: string; message?: string }
       | null;
 
     if (!response.ok) {
       throw getError(
         502,
-        payload?.detail || payload?.message || 'AI Service không thể tạo lịch trình'
+        responsePayload?.detail || responsePayload?.message || 'AI Service không thể tạo lịch trình'
       );
     }
 
-    if (!payload || !Array.isArray(payload.days)) {
+    if (!responsePayload || !Array.isArray(responsePayload.days)) {
       throw getError(502, 'AI Service trả về dữ liệu lịch trình không hợp lệ');
     }
 
     const schedule: AiSchedule = {
-      days: payload.days.map((day) => ({
+      days: responsePayload.days.map((day) => ({
         dayNumber: day.dayNumber,
         activities: Array.isArray(day.activities)
           ? day.activities.map((activity) => ({

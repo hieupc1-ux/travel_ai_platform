@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import tripService from '../services/trip.service';
 import aiItineraryService from '../services/ai-itinerary.service';
+import profileService from '../services/profile.service';
 
 class TripController {
   async create(req: Request, res: Response, next: NextFunction) {
@@ -92,11 +93,28 @@ class TripController {
         throw err;
       }
 
+      // Fetch user preferences as supplementary AI context (best-effort, non-blocking)
+      let userProfile: any = null;
+      try {
+        userProfile = await profileService.getProfile(userId);
+      } catch {
+        // Preferences unavailable — proceed without them
+      }
+
       const schedule = await aiItineraryService.generate({
         destination,
         days,
         budget: numericBudget,
         style,
+        userPreferences: userProfile
+          ? {
+            travelStyle: (userProfile as any).travelStyle ?? null,
+            preferredBudget: (userProfile as any).preferredBudget ?? null,
+            interests: (userProfile as any).interests ?? [],
+            preferredRegions: (userProfile as any).preferredRegions ?? [],
+            preferredTripDuration: (userProfile as any).preferredTripDuration ?? null,
+          }
+          : undefined,
       });
 
       const startDate = new Date();
