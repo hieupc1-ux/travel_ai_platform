@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import PlaceImage from '@/components/PlaceImage';
 
 const API_BASE = 'http://localhost:5000';
 
@@ -17,6 +18,8 @@ type Place = {
   address?: string | null;
   city?: string | null;
   tags?: string[];
+  imageUrl?: string | null;
+  imageCredit?: string | null;
 };
 
 const categoryConfig: Record<
@@ -168,18 +171,18 @@ export default function ExplorePage() {
               return (
                 <article
                   key={place.id}
-                  className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                  className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
                 >
-                  <div className="h-36 bg-gradient-to-br from-slate-100 via-white to-indigo-100 p-5">
+                  <PlaceImage src={place.imageUrl} alt={place.name} category={place.category} credit={place.imageCredit}>
                     <div className="flex items-start justify-between">
                       <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${badgeClass}`}>
                         {categoryConfig[place.category]?.label || place.category}
                       </span>
-                      <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-medium text-slate-700">
+                      <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-700">
                         {place.city || 'Đà Lạt'}
                       </span>
                     </div>
-                  </div>
+                  </PlaceImage>
 
                   <div className="p-5">
                     <h3 className="text-xl font-bold text-slate-900">{place.name}</h3>

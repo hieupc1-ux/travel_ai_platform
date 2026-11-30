@@ -1,4 +1,6 @@
 import { PlaceCategory, PrismaClient } from '@prisma/client';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 const prisma = new PrismaClient();
 
@@ -814,8 +816,18 @@ async function main() {
   let created = 0;
   let updated = 0;
 
+  // Reviewed photo URLs (see scripts/apply-place-images.ts). Re-seeding keeps images in place.
+  let images: Record<string, { url: string; credit: string }> = {};
+  try {
+    images = JSON.parse(readFileSync(join(__dirname, 'place-images.json'), 'utf8'));
+  } catch {
+    // no image map yet — places simply have no photo
+  }
+
   await prisma.$transaction(async (transaction) => {
     for (const place of places) {
+      const image = images[place.name];
+      const data = image ? { ...place, imageUrl: image.url, imageCredit: image.credit } : place;
       const existing = await transaction.place.findFirst({
         where: { name: place.name, city: place.city },
         select: { id: true },
@@ -824,11 +836,11 @@ async function main() {
       if (existing) {
         await transaction.place.update({
           where: { id: existing.id },
-          data: place,
+          data,
         });
         updated += 1;
       } else {
-        await transaction.place.create({ data: place });
+        await transaction.place.create({ data });
         created += 1;
       }
     }

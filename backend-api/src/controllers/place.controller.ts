@@ -19,6 +19,14 @@ class PlaceController {
       return next(err);
     }
   }
+
+  async meta(_req: Request, res: Response, next: NextFunction) {
+    try {
+      return res.json({ data: await placeService.getMeta() });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }
 
 export default new PlaceController();

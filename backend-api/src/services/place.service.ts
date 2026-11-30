@@ -55,6 +55,18 @@ class PlaceService {
       },
     };
   }
+
+  /** Distinct cities and categories that actually exist in the database (for filter dropdowns). */
+  async getMeta() {
+    const [cities, categories] = await Promise.all([
+      prisma.place.groupBy({ by: ['city'], where: { city: { not: null } }, orderBy: { city: 'asc' } }),
+      prisma.place.groupBy({ by: ['category'], orderBy: { category: 'asc' } }),
+    ]);
+    return {
+      cities: cities.map((c) => c.city).filter((c): c is string => !!c),
+      categories: categories.map((c) => c.category),
+    };
+  }
 }
 
 export default new PlaceService();

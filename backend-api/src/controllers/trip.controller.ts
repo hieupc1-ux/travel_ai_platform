@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import tripService from '../services/trip.service';
 import aiItineraryService from '../services/ai-itinerary.service';
 import profileService from '../services/profile.service';
+import itineraryEditService from '../services/itinerary-edit.service';
 
 class TripController {
   async create(req: Request, res: Response, next: NextFunction) {
@@ -79,7 +80,7 @@ class TripController {
   async generate(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = (req as any).user.id;
-      const { destination, days, budget, style } = req.body;
+      const { destination, days, budget, style, title, start_date, end_date } = req.body;
 
       if (!destination || !style || !Number.isInteger(days) || days < 1 || days > 30) {
         const err: any = new Error('destination, style and days (1-30) are required');
@@ -117,16 +118,20 @@ class TripController {
           : undefined,
       });
 
-      const startDate = new Date();
-      startDate.setHours(0, 0, 0, 0);
-      const endDate = new Date(startDate);
-      endDate.setDate(endDate.getDate() + days - 1);
+      // Use client-provided dates/title when present, otherwise auto-compute from days
+      const resolvedStartDate = start_date ? new Date(start_date) : (() => {
+        const d = new Date(); d.setHours(0, 0, 0, 0); return d;
+      })();
+      const resolvedEndDate = end_date ? new Date(end_date) : (() => {
+        const d = new Date(resolvedStartDate); d.setDate(d.getDate() + days - 1); return d;
+      })();
+      const resolvedTitle = (title && String(title).trim()) || `${destination} - Lịch trình AI`;
 
       const trip = await tripService.createTrip(userId, {
-        title: `${destination} - Lịch trình AI`,
+        title: resolvedTitle,
         destination,
-        start_date: startDate,
-        end_date: endDate,
+        start_date: resolvedStartDate,
+        end_date: resolvedEndDate,
         total_budget: numericBudget,
         style_tag: style,
       });
@@ -139,6 +144,32 @@ class TripController {
 
       const savedTrip = await tripService.saveItinerary(userId, trip.id, schedule);
       return res.status(201).json({ data: savedTrip });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  /** PUT /trips/:id/itinerary — save the edited itinerary (updates activities in place). */
+  async syncItinerary(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = (req as any).user.id;
+      const trip = await itineraryEditService.syncItinerary(userId, req.params.id, req.body);
+      return res.json({ data: trip });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  /** GET /trips/:id/recommendations?category=&limit= */
+  async recommendations(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = (req as any).user.id;
+      const { category, limit } = req.query;
+      const result = await itineraryEditService.getRecommendations(userId, req.params.id, {
+        category: typeof category === 'string' && category ? category : undefined,
+        limit: typeof limit === 'string' ? Number(limit) : undefined,
+      });
+      return res.json({ data: result });
     } catch (err) {
       return next(err);
     }

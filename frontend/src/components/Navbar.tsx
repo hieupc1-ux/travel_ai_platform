@@ -11,7 +11,6 @@ const NAV_LINKS_PUBLIC = [
 ]
 
 const NAV_LINKS_AUTH = [
-  { label: 'Lập kế hoạch', href: '/dashboard/plan' },
   { label: 'Chuyến đi', href: '/dashboard/trips' },
 ]
 
